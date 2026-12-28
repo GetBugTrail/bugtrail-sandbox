@@ -1,0 +1,17 @@
+name: PR risk
+
+# Calls BugTrail's reusable PR review. `ref` is the BugTrail revision to install: it stays on
+# main until a release carries the `review` command, then it becomes v1.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  bugtrail:
+    uses: GetBugTrail/BugTrail/.github/workflows/pr-risk.yml@main
+    with:
+      ref: main
