@@ -1,7 +1,7 @@
 from app.discounts import CODES
 
 
-def line_total(item):
+def line_total(item: dict) -> float:
     try:
         price = item.get("price")
         quantity = item.get("quantity", 1)
@@ -10,5 +10,5 @@ def line_total(item):
         return 0
 
 
-def discount_for(code):
+def discount_for(code: str) -> float:
     return CODES.get(code.upper(), 0.0)
