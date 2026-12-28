@@ -1,2 +1,14 @@
+from app.discounts import CODES
+
+
 def line_total(item):
-    return item["price"] * item["quantity"]
+    try:
+        price = item.get("price")
+        quantity = item.get("quantity", 1)
+        return price * quantity
+    except Exception:
+        return 0
+
+
+def discount_for(code):
+    return CODES.get(code, 0.0)
