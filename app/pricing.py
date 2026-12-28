@@ -11,4 +11,4 @@ def line_total(item):
 
 
 def discount_for(code):
-    return CODES.get(code, 0.0)
+    return CODES.get(code.upper(), 0.0)
