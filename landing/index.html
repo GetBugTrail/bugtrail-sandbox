@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BugTrail - paste a stack trace, get the commits that probably broke it</title>
+<meta name="description" content="BugTrail builds an evidence graph from a stack trace and your git history, ranks the suspect commits with rules, and prints the reason behind every score. Open source, local, no account.">
+<link rel="icon" href="img/logo.webp" type="image/webp">
+<style>
+:root{
+  --ink:#0a0e17;
+  --ink-soft:#111827;
+  --paper:#ffffff;
+  --wash:#f6f7f9;
+  --muted:#5b6474;
+  --line:#e5e8ee;
+  --line-dark:#1e2633;
+  --green:#16a34a;
+  --green-bright:#4ade80;
+  --radius:14px;
+  --max:1080px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:16px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit}
+code,kbd,samp,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 20px}
+
+/* header */
+.site-head{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:saturate(180%) blur(8px);border-bottom:1px solid var(--line)}
+.site-head .wrap{display:flex;align-items:center;gap:16px;height:64px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:-.02em;font-size:19px;text-decoration:none}
+.brand .caret{color:var(--green);font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;margin-right:1px}
+.brand .b{color:var(--ink)}
+.brand .t{color:#7b8496}
+.nav{margin-left:auto;display:flex;align-items:center;gap:22px}
+.nav a{font-size:15px;color:#39414f;text-decoration:none;font-weight:500}
+.nav a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none;border:1px solid transparent;transition:transform .12s ease,background .12s ease}
+.btn:active{transform:translateY(1px)}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-dark:hover{background:#1b2434}
+.btn-ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn-ghost:hover{background:#f2f4f7}
+.btn-green{background:var(--green);color:#fff}
+.btn-green:hover{background:#128a3e}
+.head-cta{height:38px;padding:0 16px;font-size:14px}
+
+/* hero */
+.hero{background:var(--ink);color:#e9edf5;padding:76px 0 0;position:relative;overflow:hidden}
+.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(900px 380px at 12% -10%,rgba(74,222,128,.10),transparent 70%);pointer-events:none}
+.hero .wrap{position:relative}
+.eyebrow{margin:0 0 18px;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8b93a4}
+.hero h1{margin:0;font-size:54px;line-height:1.07;letter-spacing:-.032em;font-weight:800;max-width:940px;color:#fff}
+.hero h1 em{font-style:normal;color:var(--green-bright)}
+.hero .sub{margin:22px 0 0;max-width:640px;font-size:18px;line-height:1.6;color:#b6bfcf}
+.install{margin:34px 0 0;max-width:760px;background:#0f1520;border:1px solid var(--line-dark);border-radius:var(--radius);padding:14px 14px 14px 18px}
+.install-row{display:flex;align-items:center;gap:12px}
+.install-row + .install-row{margin-top:10px;padding-top:10px;border-top:1px solid #182031}
+.install pre{margin:0;flex:1;min-width:0;overflow-x:auto;font-size:14px;line-height:1.5;color:#dbe3f0;white-space:pre}
+.install .prompt{color:var(--green-bright);user-select:none}
+.copy{flex:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid #2a3446;background:#182031;color:#c9d2e0;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.copy:hover{background:#1f293b;color:#fff}
+.install-note{margin:10px 2px 0;font-size:13px;color:#7d879a;max-width:720px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px;align-items:center}
+.hero-actions .link{font-size:15px;font-weight:600;color:#aeb8c9;text-decoration:none;padding:10px 2px}
+.hero-actions .link:hover{color:#fff}
+.shot{margin:52px 0 0;padding-bottom:0}
+.shot img{width:100%;border:1px solid #222c3c;border-radius:var(--radius);box-shadow:0 30px 60px -30px rgba(0,0,0,.8)}
+.shot figcaption{margin:14px 0 0;font-size:13.5px;color:#8b93a4}
+.hint{display:none}
+.hero-tail{height:64px;background:var(--ink)}
+
+/* sections */
+section{padding:84px 0}
+.section-head{max-width:760px}
+h2{margin:0;font-size:38px;line-height:1.1;letter-spacing:-.028em;font-weight:800;color:var(--ink)}
+.lead{margin:16px 0 0;font-size:17px;color:var(--muted);max-width:700px}
+.wash{background:var(--wash)}
+
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:44px}
+.shots figure{margin:0}
+.shots img{width:100%;border:1px solid var(--line);border-radius:var(--radius);background:#0a0e17}
+.shots figcaption{margin:12px 0 0;font-size:13.5px;color:var(--muted)}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:44px}
+.stat{border-top:2px solid var(--ink);padding-top:16px}
+.stat .n{font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-.03em}
+.stat .k{font-size:13.5px;color:var(--muted);margin-top:6px}
+.stats-note{margin:34px 0 0;font-size:15.5px;color:#3c4452;max-width:760px}
+.stats-note strong{color:var(--ink)}
+
+.limits{background:#fff;border:1px solid var(--line);border-radius:18px;padding:10px 26px;margin-top:40px}
+.limits dl{margin:0}
+.limits div{display:grid;grid-template-columns:230px 1fr;gap:24px;padding:20px 0;border-bottom:1px solid var(--line)}
+.limits div:last-child{border-bottom:0}
+.limits dt{font-weight:700;font-size:15.5px}
+.limits dd{margin:0;font-size:15.5px;color:var(--muted)}
+
+.cmds{margin-top:40px;border-top:1px solid var(--line)}
+.cmd{padding:24px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:start}
+.cmd pre{margin:0;font-size:15px;color:var(--ink);overflow-x:auto;white-space:pre}
+.cmd .desc{grid-column:1 / 2;margin:6px 0 0;font-size:15px;color:var(--muted);max-width:720px}
+.cmd .copy{background:#fff;border-color:var(--line);color:#39414f;height:32px}
+.cmd .copy:hover{background:#f2f4f7;color:var(--ink)}
+
+.more{margin:34px 0 0;font-size:15.5px;color:var(--muted);max-width:760px}
+.more a{color:var(--ink);font-weight:600}
+
+/* cta */
+.cta{background:var(--ink);color:#e9edf5;padding:76px 0}
+.cta h2{color:#fff;max-width:720px}
+.cta p{margin:16px 0 0;font-size:17px;color:#b6bfcf;max-width:620px}
+.cta .install{margin-top:30px}
+.cta-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:26px;align-items:center}
+.cta .btn-ghost{background:transparent;color:#fff;border-color:#2a3446}
+.cta .btn-ghost:hover{background:#161f2e}
+
+footer{border-top:1px solid var(--line);padding:34px 0 46px;font-size:14px;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:center}
+footer a{color:var(--ink);font-weight:600;text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+@media (max-width:820px){
+  .nav a:not(.btn){display:none}
+  .hero{padding-top:48px}
+  .hero h1{font-size:36px;letter-spacing:-.028em}
+  .hero .sub{font-size:16.5px;margin-top:18px}
+  .install{padding:12px 12px 12px 14px}
+  .install-row{flex-wrap:wrap}
+  .install pre{font-size:12.5px;white-space:pre-wrap;word-break:break-word;flex:1 1 100%}
+  .install-row .copy{order:2;margin-left:auto}
+  .shot{margin-top:36px}
+  .shot,.shots figure{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .shot img,.shots img{width:720px;max-width:none}
+  .hint{display:block;margin-top:6px;color:#8b93a4;font-size:12.5px}
+  .hero-tail{height:44px}
+  section{padding:56px 0}
+  h2{font-size:27px;letter-spacing:-.024em}
+  .lead{font-size:16px}
+  .shots{grid-template-columns:1fr;gap:30px;margin-top:32px}
+  .stats{grid-template-columns:1fr 1fr;gap:18px;margin-top:32px}
+  .stat .n{font-size:32px}
+  .limits{padding:6px 18px;margin-top:30px}
+  .limits div{grid-template-columns:1fr;gap:6px;padding:16px 0}
+  .cmd{grid-template-columns:minmax(0,1fr) auto;padding:20px 0}
+  .cmd pre{font-size:13.5px}
+  .cta{padding:56px 0}
+  .cta .install pre{font-size:12.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="BugTrail">
+      <span class="caret">&gt;</span><span class="wordmark"><span class="b">bug</span><span class="t">trail</span></span>
+    </a>
+    <nav class="nav">
+      <a href="#output">Output</a>
+      <a href="#accuracy">Accuracy</a>
+      <a href="#limits">Limits</a>
+      <a href="#try">Try it</a>
+      <a class="btn btn-dark head-cta" href="https://github.com/GetBugTrail/BugTrail" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Open source &middot; MIT &middot; Python 3.11+ &middot; no account</p>
+      <h1>Paste a stack trace, get the commits that <em>probably</em> broke it.</h1>
+      <p class="sub">BugTrail builds an evidence graph from the trace and your git history, ranks the suspects with rules, and prints the reason behind every score. It runs locally. No account, no telemetry, and with the AI step off it makes no network calls at all.</p>
+
+      <div class="install">
+        <div class="install-row">
+          <pre><span class="prompt">$ </span>pip install &quot;bugtrail @ git+https://github.com/GetBugTrail/BugTrail.git&quot;</pre>
+          <button class="copy" type="button" data-copy="pip install &quot;bugtrail @ git+https://github.com/GetBugTrail/BugTrail.git&quot;">Copy</button>
+        </div>
+        <div class="install-row">
+          <pre><span class="prompt">$ </span>bugtrail demo</pre>
+          <button class="copy" type="button" data-copy="bugtrail demo">Copy</button>
+        </div>
+      </div>
+      <p class="install-note">PyPI still carries 0.1.2, so the first line pulls the current version from git. It becomes <code>pip install getbugtrail</code> when 0.2.0 is published.</p>
+
+      <div class="hero-actions">
+        <a class="btn btn-green" href="#accuracy">See how often it is right</a>
+        <a class="link" href="https://github.com/GetBugTrail/BugTrail" target="_blank" rel="noopener">Read the source on GitHub &rarr;</a>
+      </div>
+
+      <figure class="shot">
+        <img src="img/review.webp" width="1270" height="760" alt="bugtrail review on BugTrail's own last five commits: the files to read closely, a table of files and why, the tests to run first, coverage, and a footer listing what the run did not check" fetchpriority="high" decoding="async">
+        <figcaption>bugtrail review on BugTrail's own last five commits. Real diff, real hotspots, real test selection, and the footer that says what it did not check.<span class="hint">Swipe the screenshot sideways to read it.</span></figcaption>
+      </figure>
+    </div>
+    <div class="hero-tail"></div>
+  </section>
+
+  <section id="output" class="wash">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" style="color:var(--green)">The output</p>
+        <h2>The output is the argument.</h2>
+        <p class="lead">The product is a terminal tool, so the proof is what it prints. Both of these are real runs, captured from a terminal and rendered without retouching.</p>
+      </div>
+      <div class="shots">
+        <figure>
+          <img src="img/hotspots.webp" width="1270" height="760" alt="bugtrail hotspots --top 10 on scikit-learn, listing ten files with score, fixes, fix percentage, branch keywords, churn, and the note that this ranks files for attention rather than proving a file is buggy" decoding="async">
+          <figcaption>bugtrail hotspots --top 10 on scikit-learn: 34k commits, 2.8 seconds.<span class="hint">Swipe sideways to read it.</span></figcaption>
+        </figure>
+        <figure>
+          <img src="img/study.webp" width="1270" height="760" alt="bugtrail study replaying the frame-in-repo corpus: 13 cases, hit@1 1 of 13, hit@3 5 of 13, file@1 6 of 13, file@3 10 of 13, then every case listed with hit or miss" decoding="async">
+          <figcaption>bugtrail study replaying the corpus. Every miss is on screen, which is the point.<span class="hint">Swipe sideways to read it.</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="accuracy">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" style="color:var(--green)">Accuracy</p>
+        <h2>How often it is right, and where it is wrong.</h2>
+        <p class="lead">Thirteen bug reports from scikit-learn and pandas, all already fixed, replayed with one command that ships in the repo. This is the slice where the traceback contained a frame from the project itself.</p>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="n">77%</div><div class="k">file in the top three &middot; 10 of 13</div></div>
+        <div class="stat"><div class="n">46%</div><div class="k">file first &middot; 6 of 13</div></div>
+        <div class="stat"><div class="n">38%</div><div class="k">commit in the top three &middot; 5 of 13</div></div>
+        <div class="stat"><div class="n">8%</div><div class="k">commit first &middot; 1 of 13</div></div>
+      </div>
+
+      <p class="stats-note">The misses are the useful part. Eight of the thirteen did not put the right commit in the top three, and those eight are printed on screen with their scores rather than hidden. <strong>Nine reports in the corpus contain no frame from the project at all</strong>, and for those BugTrail returns nothing and says so instead of guessing. An earlier version of this page claimed better numbers from a scratch run; when the corpus went into the repo so anyone could re-run it, they did not come back, so they are gone. The command prints the repository, the commit and the file counts behind every share, so a number here is checkable rather than quoted.</p>
+    </div>
+  </section>
+
+  <section id="limits" class="wash">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" style="color:var(--green)">Limits</p>
+        <h2>What it does not do.</h2>
+        <p class="lead">This is the part that makes the rest worth reading.</p>
+      </div>
+      <div class="limits">
+        <dl>
+          <div>
+            <dt>It does not prove a cause</dt>
+            <dd>It ranks suspects from git history. Evidence strength says how strong the evidence behind the top suspect is, not the chance it is right.</dd>
+          </div>
+          <div>
+            <dt>Blame is not blame</dt>
+            <dd>A blame hit names the commit that last touched the failing line. That is often, not always, the change that caused the bug.</dd>
+          </div>
+          <div>
+            <dt>Some frames do not resolve</dt>
+            <dd>Frames that point into installed packages or another machine's paths resolve only when the repo holds the same file. When nothing resolves, the report says so.</dd>
+          </div>
+          <div>
+            <dt>No trace, no answer</dt>
+            <dd>If a bug report only carries an exception message, there is nothing to connect to your code. That is common in PHP projects, where the useful trace is on the error page, not in the ticket.</dd>
+          </div>
+          <div>
+            <dt>No runtime data</dt>
+            <dd>No Sentry, no tracing, no server logs unless you paste them in.</dd>
+          </div>
+          <div>
+            <dt>No autofix</dt>
+            <dd>It ranks suspects and prints the evidence. You make the call. It also needs history: a shallow clone has nothing to rank.</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="try">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow" style="color:var(--green)">Five minutes</p>
+        <h2>Three commands, no setup.</h2>
+        <p class="lead">Each one runs against something that already exists, so you can judge the output before pointing it at your own repository.</p>
+      </div>
+
+      <div class="cmds">
+        <div class="cmd">
+          <pre>bugtrail demo</pre>
+          <button class="copy" type="button" data-copy="bugtrail demo">Copy</button>
+          <p class="desc">Builds a throwaway four-commit repository, plants a real bug, and runs the real investigation on it. The newest commit only edits the README; the culprit is older.</p>
+        </div>
+        <div class="cmd">
+          <pre>bugtrail hotspots</pre>
+          <button class="copy" type="button" data-copy="bugtrail hotspots">Copy</button>
+          <p class="desc">Ranks the files in your repo where bug fixes keep landing. It ships as churn with context, and the docs say so: plain churn scored better than the composite score in the study.</p>
+        </div>
+        <div class="cmd">
+          <pre>bugtrail impacted</pre>
+          <button class="copy" type="button" data-copy="bugtrail impacted">Copy</button>
+          <p class="desc">Lists the tests a change reaches through your imports: 98% recall over about 60% of the suite on 53 real commits. A run order, not permission to skip.</p>
+        </div>
+      </div>
+
+      <p class="more">There is also a GitHub Action that runs the same investigation on an opened issue and comments with the ranked evidence, and a pull-request review that posts one comment with the files to read closely, the tests to run first, and what it did not check. Both are in the <a href="https://github.com/GetBugTrail/BugTrail" target="_blank" rel="noopener">repository</a>.</p>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap">
+      <h2>Ten seconds to find out if it is useful.</h2>
+      <p>Free, MIT, local. If it does not name a commit you recognise on your own bug, it has not cost you anything but the install.</p>
+      <div class="install">
+        <div class="install-row">
+          <pre><span class="prompt">$ </span>pip install &quot;bugtrail @ git+https://github.com/GetBugTrail/BugTrail.git&quot;</pre>
+          <button class="copy" type="button" data-copy="pip install &quot;bugtrail @ git+https://github.com/GetBugTrail/BugTrail.git&quot;">Copy</button>
+        </div>
+        <div class="install-row">
+          <pre><span class="prompt">$ </span>bugtrail demo</pre>
+          <button class="copy" type="button" data-copy="bugtrail demo">Copy</button>
+        </div>
+      </div>
+      <div class="cta-actions">
+        <a class="btn btn-ghost" href="https://github.com/GetBugTrail/BugTrail" target="_blank" rel="noopener">GitHub repository</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>BugTrail is MIT-licensed.</span>
+    <a href="https://github.com/GetBugTrail/BugTrail" target="_blank" rel="noopener">Source</a>
+    <span>Built by Satyam Khanna, Pune.</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var buttons = document.querySelectorAll('[data-copy]');
+  Array.prototype.forEach.call(buttons, function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy');
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(function () { btn.textContent = old; }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
+      } else {
+        fallback(text, done);
+      }
+    });
+  });
+  function fallback(text, done) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+})();
+</script>
+</body>
+</html>
