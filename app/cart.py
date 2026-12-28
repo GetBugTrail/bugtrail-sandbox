@@ -2,4 +2,7 @@ from app.pricing import line_total
 
 
 def cart_total(cart):
-    return sum(line_total(item) for item in cart)
+    total = 0
+    for item in cart:
+        total += line_total(item)
+    return total
