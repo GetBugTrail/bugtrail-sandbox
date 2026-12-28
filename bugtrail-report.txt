@@ -1,0 +1,38 @@
+BUGTRAIL INVESTIGATION
+============================================================
+
+✖ KeyError
+  'quantity'
+
+LIKELY ROOT CAUSE
+------------------------------------------------------------
+Rename qty to quantity in line_total
+   app/pricing.py
+Evidence strength: 65% — blame: the commit that last changed the line in the trace; the line is in the frame that raised; the commit message matches the error
+(ranks suspects from git history; it does not prove a cause)
+
+EVIDENCE
+------------------------------------------------------------
+1. Exception: KeyError (3 frames)
+2. Suspicious commit 5f160cddde: Rename qty to quantity in line_total
+3. Suspicious commit d51ada581f: Add discount codes to cart total
+4. Frame line 2 in app/pricing.py was last modified by commit 5f160cddde
+5. app/pricing.py is the innermost resolved frame (the actual raise site)
+6. Commit message mentions "quantity"
+7. Frame line 6 in app/cart.py was last modified by commit d51ada581f
+
+NEXT INVESTIGATION
+------------------------------------------------------------
+  -> Run: git show 5f160cddde
+  -> Write a regression test covering app/pricing.py
+  -> Review app/pricing.py:2
+
+AI COST
+------------------------------------------------------------
+  $0.000  stack parsing   
+  $0.000  git analysis    
+  $0.000  evidence ranking
+--------------------------
+  $0.000  Total
+
+Session saved to /workspace/sandbox/bugtrail-sandbox/.bugtrail/sessions/20261228T050023Z-c17d79.json
