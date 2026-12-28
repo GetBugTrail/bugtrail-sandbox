@@ -21,7 +21,7 @@ jobs:
           script: |
             const fs = require('fs');
             fs.writeFileSync('bugtrail-body.txt', context.payload.issue.body || '');
-      - uses: GetBugTrail/BugTrail@main
+      - uses: GetBugTrail/BugTrail@v1
         id: investigate
         with:
           error-file: bugtrail-body.txt
